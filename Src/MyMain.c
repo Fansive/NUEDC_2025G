@@ -4,14 +4,16 @@
 #include "tim.h"
 #include "Serial.h"
 
- #define TIM_FREQ 168000000
- volatile uint32_t cap0[100], cap1[100];
+ #define TIM_FREQ 230400000.0
+ volatile int32_t cap0[100], cap1[100];
  volatile uint32_t cap0_p = 0, cap1_p = 0;
 
-float get_phase(uint32_t cnt, uint32_t freq) {
-    float val = cnt * freq / TIM_FREQ * 360;
+float get_phase(int32_t cnt, uint32_t freq) {
+    float val = cnt / TIM_FREQ * freq * 360;
     if(val > 180) val = 360 - val;
     else if(val < -180) val = 360 + val;
+    if(val > 1000 || val < -1000)
+        printf("CNT:%d\t", cnt);
     return val;
 }
 
@@ -24,13 +26,13 @@ void MyMain(){
     htim2.Instance->CNT = 0;
     __HAL_TIM_ENABLE(&htim2);  // 启动定时器
 
-    // HAL_TIM_IC_Start_IT(&htim2, TIM_CHANNEL_1);
-    // HAL_TIM_IC_Start_IT(&htim2, TIM_CHANNEL_2);
     println("SERIAL ON");
     while(1) {
-        if(cap0_p >= 100) {
+        if(cap0_p >= 100 && cap1_p >= 100) {
+            float total_phase = 0;
             for(int i = 0; i < 100; i++)
-                printf("%d\t", cap0[i]);
+                total_phase += get_phase(cap1[i]-cap0[i], 200 * 1000);
+            println("delta phase: %f", total_phase/100);
             while(1);
         }
     }
