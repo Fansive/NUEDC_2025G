@@ -3,6 +3,7 @@
 #include <usart.h>
 #include "Serial.h"
 #include <stdarg.h>
+#include <string.h>
 
 int fputc(int ch, FILE* stream){
   HAL_UART_Transmit(&huart1, (uint8_t *)&ch, 1, 10);
@@ -10,13 +11,14 @@ int fputc(int ch, FILE* stream){
 }
 
 void println(const char* format,...){
-	char str[100];				//定义字符数组
-	va_list arg;					//定义可变参数列表数据类型的变量arg
-	va_start(arg, format);			//从format开始，接收参数列表到arg变量
-	vsprintf(str, format, arg);	//使用vsprintf打印格式化字符串和参数列表到字符数组中
-	va_end(arg);					//结束变量arg
+    char str[100];				//定义字符数组
+    va_list arg;					//定义可变参数列表数据类型的变量arg
+    va_start(arg, format);			//从format开始，接收参数列表到arg变量
+    vsprintf(str, format, arg);	//使用vsprintf打印格式化字符串和参数列表到字符数组中
+    va_end(arg);					//结束变量arg
 
     HAL_UART_Transmit(&huart1, (uint8_t *)str, strlen(str), 0xffff);
     const char newLine[] = {'\r', '\n'};
     HAL_UART_Transmit(&huart1, (uint8_t *)newLine, 2, 0xffff);
 }
+
