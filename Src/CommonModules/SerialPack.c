@@ -1,9 +1,19 @@
 #include <stdio.h>
 #include "MyMain.h"
 #include <usart.h>
-#include "Serial.h"
+#include "SerialPack.h"
 #include <stdarg.h>
 #include <string.h>
+
+
+#define SERIAL_SEND_PACK(tag, content) printf("<%s>", tag); content printf("</%s>", tag)
+
+void SerialPack_send_input(float input_signal[], uint32_t fft_n){
+    SERIAL_SEND_PACK("input",
+        for (uint32_t i = 0; i < fft_n; i++)
+            printf("%f ", input_signal[i]);
+    );
+}
 
 int fputc(int ch, FILE* stream){
   HAL_UART_Transmit(&huart1, (uint8_t *)&ch, 1, 10);

@@ -3,7 +3,7 @@
 #include<stdlib.h>
 #include <string.h>
  
-#define FFT_Count 1024
+#define FFT_Count 2048
 
 typedef uint8_t u8;
 typedef uint16_t u16;
