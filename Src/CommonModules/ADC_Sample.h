@@ -13,3 +13,4 @@ void Sample_init(Sampler *self, ADC_HandleTypeDef *hadc, TIM_HandleTypeDef *htim
 void Sample_start(Sampler *self);
 void Sample_cast(Sampler *self, float result[]);
 void Sample_stop_fromISR(Sampler *self);
+float Sample_get_fs(Sampler *self);

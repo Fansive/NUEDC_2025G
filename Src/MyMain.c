@@ -18,46 +18,23 @@ void hmi_send() {
     HAL_UART_Transmit(&huart3, hmi_inst_buf, strlen(hmi_inst_buf), 2000);
     HAL_UART_Transmit(&huart3, hmi_frame_tail, 3, 1000);
 }
-Sampler sampler;
-uint8_t rdy = 0;
 
-uint16_t adc_buf[1024];
-float adc_result[1024];
+#define FFT_N 1024
+Sampler sampler;
+uint16_t adc_buf[FFT_N];
+float adc_result[FFT_N];
+float fir_result[FFT_N];
+volatile uint8_t key=0;
 
 void MyMain(){
-    HAL_UART_Receive_IT(&huart3, rx_buf, 1);
-    Sample_init(&sampler, &hadc1, &htim1, adc_buf, 1024);
+    Sample_init(&sampler, &hadc1, &htim1, adc_buf, FFT_N);
     Sample_start(&sampler);
-    println("start");
     while(!sampler.adc_finish);
-    println("end");
     Sample_cast(&sampler, adc_result);
-    SerialPack_send_input(adc_result, 1024);
-    HAL_Delay(1000);
-    Sample_start(&sampler);
-    while(!sampler.adc_finish);
-    SerialPack_send_input(adc_result, 1024);
-
-    // filter_fir()
-
-    HAL_Delay(100);//上电延时,确保串口屏初始化完成
-    sprintf(hmi_inst_buf, "addt 1,0,200");
-    hmi_send();
-    uint8_t buf[200];
-    for(int i = 0; i < 200; i++) {
-        buf[i] = 128;
-    }
-    HAL_Delay(50);
-    HAL_UART_Transmit(&huart3, buf, 200, 1000);
-    while(1) {
-        
-    }
-    while(1) {
-        if(rx_flag) {
-            printf("RECV:%d ", rx_buf[0]);
-            rx_flag = 0;
-        }
-    }
+    SerialPack_send_input(adc_result, FFT_N);
+    while(!key);
+    filter_fir(adc_result, fir_result);
+    SerialPack_send_input(fir_result, FFT_N);
 }
 
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
@@ -78,6 +55,6 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
     if(GPIO_Pin == GPIO_PIN_0) {
-
+        key = 1;
     }
 }

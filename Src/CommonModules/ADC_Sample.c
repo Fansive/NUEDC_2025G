@@ -25,6 +25,17 @@ void Sample_stop_fromISR(Sampler *self) {
     HAL_ADC_Stop_DMA(self->hadc);
     self->adc_finish = 1;
 }
+
+//该函数获取的实际上是触发ADC采样的定时器频率,定时器频率不能给的太高(必须<=ADC采样频率)
+float Sample_get_fs(Sampler *self) {
+    TIM_TypeDef *inst = self->htim->Instance;
+    uint32_t tim_clk;
+    if(inst == TIM1 || inst == TIM8 || inst == TIM15 || inst == TIM16 || inst == TIM17)
+        tim_clk = HAL_RCC_GetPCLK2Freq() * 2;
+    else 
+        tim_clk = HAL_RCC_GetPCLK1Freq() * 2;
+    return 1.0 * tim_clk / (inst->PSC+1) / (inst->ARR+1);
+}
 // void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
 //     if(hadc->Instance == ADC1) {
 
