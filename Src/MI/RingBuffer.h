@@ -2,7 +2,7 @@
 #include<stdint.h>
 #include"MCUI_Util.h"
 
-#define MCUI_RB_SIZE 5
+#define MCUI_RB_SIZE 200
 
 
 #if MCUI_RB_SIZE <= 255

@@ -81,7 +81,7 @@
           </BeforeMake>
           <AfterMake>
             <RunUserProg1>0</RunUserProg1>
-            <RunUserProg2>0</RunUserProg2>
+            <RunUserProg2>1</RunUserProg2>
             <UserProg1Name></UserProg1Name>
             <UserProg2Name></UserProg2Name>
             <UserProg1Dos16Mode>0</UserProg1Dos16Mode>
@@ -1058,6 +1058,11 @@
               <FileType>1</FileType>
               <FilePath>..\Src\CommonModules\SerialPack.c</FilePath>
             </File>
+            <File>
+              <FileName>HMI_Sender.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Src\CommonModules\HMI_Sender.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -1067,6 +1072,11 @@
               <FileName>FFT.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Src\MI\FFT.c</FilePath>
+            </File>
+            <File>
+              <FileName>RingBuffer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Src\MI\RingBuffer.c</FilePath>
             </File>
           </Files>
         </Group>
