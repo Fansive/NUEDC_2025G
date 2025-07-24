@@ -54,3 +54,10 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
         HAL_UART_Receive_IT(&huart2, &rx2_recv, 1);
     }
 }
+
+const char response[] = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<h1>Hello</h1>\r\n";
+void HAL_GPIO_EXTI_Callback(uint16_t gpio_pin) {
+    if(gpio_pin == GPIO_PIN_0) {
+        HAL_UART_Transmit(&huart2, response, sizeof(response), 2000);
+    }
+}
