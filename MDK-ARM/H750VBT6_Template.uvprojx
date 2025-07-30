@@ -1063,6 +1063,21 @@
               <FileType>1</FileType>
               <FilePath>..\Src\CommonModules\HMI_Sender.c</FilePath>
             </File>
+            <File>
+              <FileName>AD9959.C</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Src\CommonModules\AD9959.C</FilePath>
+            </File>
+            <File>
+              <FileName>Command.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Src\Command.c</FilePath>
+            </File>
+            <File>
+              <FileName>Handler.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Src\Handler.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

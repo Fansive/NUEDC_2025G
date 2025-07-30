@@ -3,7 +3,7 @@
 #include<stdlib.h>
 #include <string.h>
  
-#define FFT_Count 2048
+#define FFT_Count 1024
 
 typedef uint8_t u8;
 typedef uint16_t u16;
@@ -45,35 +45,6 @@ void MCUI_FFT(float real[], float imag[], const u8 M) {
 				imag[r] = imag[r] + tmpIm;
 			}
 		}
-	}
-}
-//要求imag的值全部为0 
-//注意:该算法有问题,不要用
-void MCUI_RFFT(float real[],float imag[], u8 M) {
-	u32 N = 1 << M;
-	float* evenR = real, * evenI = real + N / 2;
-	float* oddR = imag, * oddI = imag + N / 2;
-
-	for (u32 i = 0; i < N/2; i++){//分为奇偶两部分,real存放
-		evenR[i] = real[2 * i];
-		oddR[i] = real[2 * i + 1];
-	}
-	memset(evenI, 0, sizeof(float)* N / 2);
-
-	MCUI_FFT(evenR, evenI, M - 1);
-	MCUI_FFT(oddR, oddI, M - 1);
-
-	real[N / 2] = evenR[0] - oddR[0];//缓存real[N/2]和imag[N/2]的正确值
-	imag[N / 2] = evenI[0] - oddI[0];
-	for (u32 k = 0; k < N / 2; k++) {//W(下标N,上标k)=e^(-j*2*PI*k/N)
-		float oddWNk_Re = oddR[k] * MCUI_FFT_cos_table[k] + oddI[k] * MCUI_FFT_sin_table[k];
-		float oddWNk_Im = oddI[k] * MCUI_FFT_cos_table[k] - oddR[k] * MCUI_FFT_sin_table[k];
-		real[k] = evenR[k] + oddWNk_Re;
-		imag[k] = evenI[k] + oddWNk_Im;
-	}
-	for (u32 k = 1; k < N / 2; k++) {
-		real[N - k] = real[k];
-		imag[N - k] = -imag[k];
 	}
 }
 

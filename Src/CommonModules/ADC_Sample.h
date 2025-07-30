@@ -14,3 +14,4 @@ void Sample_start(Sampler *self);
 void Sample_cast(Sampler *self, float result[]);
 void Sample_stop_fromISR(Sampler *self);
 float Sample_get_fs(Sampler *self);
+void Sample_set_fs(Sampler *self, float new_fs);

@@ -32,10 +32,19 @@ float Sample_get_fs(Sampler *self) {
     uint32_t tim_clk;
     if(inst == TIM1 || inst == TIM8 || inst == TIM15 || inst == TIM16 || inst == TIM17)
         tim_clk = HAL_RCC_GetPCLK2Freq() * 2;
-    else 
+    else  
         tim_clk = HAL_RCC_GetPCLK1Freq() * 2;
     return 1.0 * tim_clk / (inst->PSC+1) / (inst->ARR+1);
 }
+
+//定时器经预分频后的频率: 4MHz
+#define TIM_FREQ_PSC (4*1000*1000)
+void Sample_set_fs(Sampler *self, float new_fs) {
+    __HAL_TIM_DISABLE(&htim1);
+    __HAL_TIM_SET_AUTORELOAD(&htim1, TIM_FREQ_PSC/new_fs - 1);
+    __HAL_TIM_ENABLE(&htim1);
+}
+
 // void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
 //     if(hadc->Instance == ADC1) {
 
