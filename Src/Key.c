@@ -2,6 +2,14 @@
 
 static volatile uint8_t key_down[4];
 
+uint8_t Key_Get(uint8_t key) {
+    if(key_down[key]) {
+        key_down[key] = 0;
+        return 1;
+    }
+    return 0;
+}
+
 void Key_Wait(uint8_t key) {
     while(!key_down[key]);
     key_down[key] = 0;

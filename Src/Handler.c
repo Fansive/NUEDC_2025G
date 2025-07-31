@@ -6,6 +6,8 @@
 #include "tim.h"
 #include "MI_Algorithm.h"
 #include "Key.h"
+#include "string.h"
+#include "Handler.h"
 
 const float HS_table[] = {5.0291,4.779,4.5303,4.1978,3.8653,3.5328,3.2834,3.0341,2.7847,2.6184,2.4106,2.2444,2.0567,1.932,1.8074,1.7243,1.5996,1.5165,1.442,1.373,1.3044,1.25,1.1841,1.1426,1.0541,1.0387,0.95,0.922,0.881,0.84};
 
@@ -17,6 +19,10 @@ static void Handle_Frame2(void);
 Sampler sampler;
 uint16_t adc_buf[FFT_N];
 float adc_res[FFT_N];
+
+#define AFR_CAPACITY 2600
+float afr[AFR_CAPACITY];
+uint32_t afr_p = 0;
 
 static uint16_t get_amp_word(float mv) {
     return mv * 1024 / 540;
@@ -40,6 +46,86 @@ static float calc_vpp(float buf[], uint32_t buf_len) {
         vpp_max += buf[buf_len - 1 - i];
     }
     return (vpp_max - vpp_min) / 20;
+}
+
+#define WINDOW 4
+#define WINDOW_MID ((WINDOW-1)/2)
+static void median_filter(float afr[], uint32_t afr_len) {
+    float sort_buf[WINDOW];
+    for(uint32_t i = WINDOW_MID; i < afr_len - 1 - WINDOW_MID; i++) {
+        memcpy(sort_buf, afr + i - WINDOW_MID, sizeof(float)*WINDOW);
+        MI_sort_float(sort_buf, WINDOW);
+        afr[i] = WINDOW % 2 ? sort_buf[WINDOW_MID] : (sort_buf[WINDOW_MID] + sort_buf[WINDOW_MID+1])/2;
+    }
+}
+typedef enum {
+    UP, DOWN, NONE
+} Trend;
+static FilterType judge_by_trend(Trend trends[2]) {
+    FilterType type;
+    if(trends[0] == UP && trends[1] == UP)
+        type = BandPass;
+    else if(trends[0] == DOWN && trends[1] == DOWN)
+        type = BandStop;
+    else if(trends[0] == UP && trends[1] == DOWN)
+        type = HighPass;
+    else if(trends[0] == DOWN && trends[1] == UP)
+        type = LowPass;
+    else
+        type = UnknownFilter;
+    switch(type) {
+        case LowPass: println("<Filter>:Lowpass"); break;
+        case HighPass: println("<Filter>:Highpass"); break;
+        case BandPass: println("<Filter>:Bandpass"); break;
+        case BandStop: println("<Filter>:BandStop"); break;
+        case UnknownFilter: println("<Filter>:Unknown"); break;
+    }
+    return type;
+}
+
+#define DIFF_THD 0.0005f
+#define CNT_THD 15
+static FilterType judge_filter_type(float afr[], uint32_t afr_len) {
+    Trend trends[2] = {NONE, NONE};
+    int32_t up_cnt = 0, down_cnt = 0;
+    int i;
+    for(i = 1; i < afr_len; i++) {
+        float diff = afr[i] - afr[i-1];
+        if(fabs(diff) < DIFF_THD)
+            continue;
+        up_cnt += afr[i] > afr[i-1];
+        down_cnt += afr[i] < afr[i-1];
+        if(up_cnt - down_cnt >= CNT_THD) {
+            trends[0] = UP;
+            break;
+        }
+        else if(down_cnt - up_cnt >= CNT_THD) {
+            trends[0] = DOWN;
+            break;
+        }
+        printf("(%d,%d)", up_cnt, down_cnt);
+    }
+    println("LEFT:(%d)", i);
+    up_cnt = down_cnt = 0;
+    for(i = afr_len - 2; i >= 0; i--) {
+        float diff = afr[i] - afr[i+1];
+        if(fabs(diff) < DIFF_THD)
+            continue;
+        up_cnt += afr[i] > afr[i+1];
+        down_cnt += afr[i] < afr[i+1];
+        if(up_cnt - down_cnt >= CNT_THD) {
+            trends[1] = UP;
+            break;
+        }
+        else if(down_cnt - up_cnt >= CNT_THD) {
+            trends[1] = DOWN;
+            break;
+        }
+        printf("(%d,%d)", up_cnt, down_cnt);
+    }
+    println("RIGHT:(%d)", i);
+
+    return judge_by_trend(trends);
 }
 
 void Handle_Init(void) {
@@ -70,14 +156,12 @@ static void Handle_Frame1() {
     println("F1:%d %d", *(int32_t*)Command_recv, *(int32_t*)(Command_recv+4));
 }
 
-float afr[2600];
-uint32_t afr_p = 0;
 static void Handle_Frame2() {
-    Write_frequence(0, 1000);
+    Write_frequence(0, 200);
     println("Start Learning...");
-    Sample_set_fs(&sampler, 4000);
+    Sample_set_fs(&sampler, 1000);
     Sample_start(&sampler);
-    for(uint32_t i = 1200; i <= 500 * 1000 + 200; i += 200) {
+    for(uint32_t i = 400; i <= 500 * 1000 + 200; i += 200) {
         while(!sampler.adc_finish); sampler.adc_finish = 0;
         Write_frequence(0, i);
         Sample_cast(&sampler, adc_res);
@@ -85,10 +169,13 @@ static void Handle_Frame2() {
         Sample_start(&sampler);
         float vpp = calc_vpp(adc_res, FFT_N); //此处计算的vpp是上一轮采样得到的
         afr[afr_p++] = vpp;
-        println("VPP:%f", vpp);
-        // Key_Wait(0);
     }
+    if(sampler.adc_finish) 
+        sampler.adc_finish = 0;
+    median_filter(afr, afr_p);
     SerialPack_send_input(afr, afr_p);
+    Key_Wait(0);
+    judge_filter_type(afr, afr_p);
 }
 
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
