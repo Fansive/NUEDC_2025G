@@ -16,14 +16,21 @@
 #include "Handler.h"
 
 
-volatile uint8_t key0 = 0;
 void MyMain(){
     println("ON");
     AD9959_Init();
     Handle_Init();
+    HAL_TIM_Base_Start(&htim2); //用于测量时间
 
-    Write_frequence(0, 500*1000);
-    Write_Amplitude(0, 300);
+    Write_Amplitude(0, 1023);
+    // Write_frequence(0, 320 *1000);    
+    // Write_Amplitude(0, 1023);
+    // Write_frequence(0, 300 * 1000);
+
+    // for(int i = 1; i < 100; i++) {
+    //     Write_frequence(0, i*1000);
+    //     HAL_Delay(100);
+    // }
     
     Command_StartRecv();
     while(1) {
@@ -34,9 +41,3 @@ void MyMain(){
      
 }
 
-
-void HAL_GPIO_EXTI_Callback(uint16_t gpio_pin) {
-    if(gpio_pin == GPIO_PIN_0) {
-        key0 = 1;
-    }
-}
