@@ -2,7 +2,7 @@
 #include"usart.h"
 
 typedef enum {
-    FRAME0, FRAME1, FRAME2
+    FRAME0, FRAME1, FRAME2, FRAME3
 } FrameType; 
 
 extern uint8_t Command_recv[100];

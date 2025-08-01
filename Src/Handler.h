@@ -10,4 +10,5 @@ extern Sampler sampler;
 
 void Handle_Commands(FrameType frameType);
 void Handle_Init(void);
+float calc_vpp(float buf[], uint32_t buf_len);
 

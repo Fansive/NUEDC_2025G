@@ -31,7 +31,7 @@ void MyMain(){
     HAL_TIM_Base_Start(&htim2); //用于测量时间
 
     Write_Amplitude(0, 1023);
-    // Write_frequence(0, 8000);
+    Write_frequence(0, 6 *1000*1000);
     
     Command_StartRecv();
     while(1) {

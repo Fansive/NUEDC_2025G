@@ -7,6 +7,9 @@
 #define FRAME_LEN_1 8
 #define FRAME_HEAD_2 0XA2
 #define FRAME_LEN_2 1
+#define FRAME_HEAD_3 0XA3
+#define FRAME_LEN_3 1
+
 
 uint8_t Command_recv[100];
 volatile static FrameType frame_type;
@@ -50,6 +53,11 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
             frame_receiving = 1;
             frame_type = FRAME2;
             HAL_UART_Receive_IT(&huart3, Command_recv, FRAME_LEN_2);
+        }
+        else if(Command_recv[0] == FRAME_HEAD_3) {
+            frame_receiving = 1;
+            frame_type = FRAME3;
+            HAL_UART_Receive_IT(&huart3, Command_recv, FRAME_LEN_3);
         }
         else {
             HAL_UART_Receive_IT(&huart3, Command_recv, 1);

@@ -40,9 +40,9 @@ float Sample_get_fs(Sampler *self) {
 //定时器经预分频后的频率: 4MHz
 #define TIM_FREQ_PSC (4*1000*1000)
 void Sample_set_fs(Sampler *self, float new_fs) {
-    __HAL_TIM_DISABLE(&htim1);
-    __HAL_TIM_SET_AUTORELOAD(&htim1, TIM_FREQ_PSC/new_fs - 1);
-    __HAL_TIM_ENABLE(&htim1);
+    __HAL_TIM_DISABLE(self->htim);
+    __HAL_TIM_SET_AUTORELOAD(self->htim, TIM_FREQ_PSC/new_fs - 1);
+    __HAL_TIM_ENABLE(self->htim);
 }
 
 // void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
