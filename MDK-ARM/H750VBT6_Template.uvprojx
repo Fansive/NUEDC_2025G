@@ -1078,6 +1078,16 @@
               <FileType>1</FileType>
               <FilePath>..\Src\Handler.c</FilePath>
             </File>
+            <File>
+              <FileName>Key.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Src\Key.c</FilePath>
+            </File>
+            <File>
+              <FileName>Feedback.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Src\Feedback.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

@@ -42,41 +42,65 @@ static uint32_t sample_and_find_freq() {
     return find_freq(real, FB_N / 2);
 }
 
-#define FTW_COEF 8.589934592
 
-static uint32_t read_adc() {
-    HAL_ADC_Start(&hadc2);
-    HAL_ADC_PollForConversion(&hadc2, HAL_MAX_DELAY);
-    return HAL_ADC_GetValue(&hadc2);
-}
-
+#define FTW_COEF (8.589934592 * 5)
 #define FB_SAMPLE_N 500
-#define FREQ_DIFF_COEF 2.7777777f
-#define STABLE_THD 0.1f
+#define FREQ_DIFF_COEF (2.7777777f * 1.2)
+#define STABLE_THD 0.027f
 Sampler fb_sampler;
+extern void MI_sort_float(float *buf, int n);
+
+float fb_get_vpp(float *buf, uint32_t len) {
+    float vmax = 0, vmin = 0;
+    const int skip = 30, avg_cnt = 20;
+    for(int i = skip; i < skip + avg_cnt; i++)
+        vmin += buf[i];
+    for(int i = len - 1 - skip; i > len - 1 - skip - avg_cnt; i--)
+        vmax += buf[i];
+    return (vmax - vmin) / avg_cnt;
+}
+void set_amp_by_AFR(uint32_t freq) {
+    float *afr = Handle_get_AFR();
+    println("AFR_COEF: %f", afr[freq/200 - 1]);
+    Write_Amplitude(1, Handle_get_amp_word(afr[freq/200 - 1] * 0.25));
+}
 void Feedback_Start() {
-    uint32_t fword = sample_and_find_freq() * FTW_COEF - 5;
+    __HAL_TIM_SetCounter(&htim2, 0);
+    uint32_t in_freq = sample_and_find_freq(); 
+    set_amp_by_AFR(in_freq);
+    uint32_t fword = in_freq * FTW_COEF - 5;
     Write_RawFrequencyWord(1, fword);
+    HAL_Delay(20);
 
     Sample_init(&fb_sampler, &hadc2, &htim1, fb_adc_buf, FB_SAMPLE_N);
     Sample_set_fs(&fb_sampler, 5000);
+    uint32_t stable_cnt = 0;
     while(1) {
         Sample_start(&fb_sampler);
         while(!fb_sampler.adc_finish);
         fb_sampler.adc_finish = 0;
         Sample_cast(&fb_sampler, imag);
-        float freq_diff = calc_vpp(imag, FB_SAMPLE_N) * FREQ_DIFF_COEF;
+
+        memcpy(real, imag, FB_SAMPLE_N * sizeof(float));
+        MI_sort_float(real, FB_SAMPLE_N);
+        float freq_diff = fb_get_vpp(real, FB_SAMPLE_N);
+        
         println("f_diff:%f", freq_diff);
-        if(freq_diff < STABLE_THD)
-            break;
+        if(freq_diff < STABLE_THD) {
+            stable_cnt++;
+            if(stable_cnt == 3)
+                break;
+        }
         else {
+            stable_cnt = 0;
             println("FREQ++");
             fword++;
             Write_RawFrequencyWord(1, fword);
         }
-        HAL_Delay(10);
+        HAL_Delay(20);
         // SerialPack_send_input(imag, FB_SAMPLE_N);
-
+        // Key_Wait(0);
     }
+    println("Finish in %f", __HAL_TIM_GetCounter(&htim2)/(200.0*1000*1000));
 }
 

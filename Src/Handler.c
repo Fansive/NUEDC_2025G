@@ -27,13 +27,13 @@ float afr[AFR_CAPACITY];
 float afr_temp[AFR_CAPACITY];
 uint32_t afr_p = 0;
 
-static uint16_t get_amp_word(float mv) {
+uint16_t Handle_get_amp_word(float mv) {
     return mv * 1024 / 540;
 }
 
 static uint16_t get_HsOut_amp_word(int32_t freq, int32_t amp) {
     float hs = HS_table[(freq+50)/100 - 1];
-    return get_amp_word(100 * amp / hs / 8);
+    return Handle_get_amp_word(100 * amp / hs / 8);
 }
 
 static int float_cmp(float a, float b) {
@@ -184,7 +184,7 @@ void Handle_Commands(FrameType frameType) {
 static void Handle_Frame0() {
     int32_t freq = *(int32_t*)Command_recv;
     Write_frequence(0, freq);
-    Write_Amplitude(0, get_amp_word(400));
+    Write_Amplitude(0, Handle_get_amp_word(400));
     println("Frame0:%d", freq);
 }   
 
@@ -233,6 +233,10 @@ static void Handle_Frame2() {
     // SerialPack_send_input(afr, afr_p);
     // Key_Wait(0);
     judge_filter_type(afr_temp, afr_p);
+}
+
+float *Handle_get_AFR() {
+    return afr_temp;
 }
 
 extern Sampler fb_sampler;

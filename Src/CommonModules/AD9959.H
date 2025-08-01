@@ -23,11 +23,11 @@ void Intserve(void);
 void AD9959_WriteData(u8 reg_addr, u8 reg_bytes_Len, u8 *data_to_send, u8 need_update_IO);
 void AD9959_Init(void);
 void Write_frequence(u8 Channel,u32 Freq);
-void Write_FloatFrequency(u8 Channel,double Freq);
+// void Write_FloatFrequency(u8 Channel,double Freq);
 void Write_RawFrequencyWord(u8 Channel,u32 FreqWord);
 void Write_Amplitude(u8 Channel, u16 Ampli);
-void Write_RawAmplitudeWord(u8 Channel, u32 amplitudeWord);
-void Write_Phase(u8 Channel,u16 Phase);
+// void Write_RawAmplitudeWord(u8 Channel, u32 amplitudeWord);
+// void Write_Phase(u8 Channel,u16 Phase);
 
 #endif
 
