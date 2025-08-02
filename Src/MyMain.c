@@ -19,11 +19,13 @@
 
 void MyMain(){
     println("ON");
+    println("sz:%d", sizeof(double));
     AD9959_Init();
     Handle_Init();
     HAL_TIM_Base_Start(&htim2); //用于测量时间
 
     Write_Amplitude(0, 1023);
+    Write_frequence(0, 16*1000);
 
     Command_StartRecv();
     while(1) {

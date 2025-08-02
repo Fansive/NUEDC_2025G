@@ -1,3 +1,4 @@
+#include "HMI_Sender.h"
 #include "MI_Util.h"
 #include "Key.h"
 #include "string.h"
@@ -46,7 +47,7 @@ static uint32_t sample_and_find_freq() {
 #define FTW_COEF (8.589934592 * 5)
 #define FB_SAMPLE_N 500
 #define FREQ_DIFF_COEF (2.7777777f * 1.2)
-#define STABLE_THD 0.027f
+#define STABLE_THD 0.024f
 Sampler fb_sampler;
 extern void MI_sort_float(float *buf, int n);
 
@@ -59,15 +60,16 @@ float fb_get_vpp(float *buf, uint32_t len) {
         vmax += buf[i];
     return (vmax - vmin) / avg_cnt;
 }
-void set_amp_by_AFR(uint32_t freq) {
+void set_amp_by_AFR(uint8_t channel, uint32_t freq) {
     float *afr = Handle_get_AFR();
     println("AFR_COEF: %f", afr[freq/200 - 1]);
-    Write_Amplitude(1, Handle_get_amp_word(afr[freq/200 - 1] * 0.25));
+    Write_Amplitude(channel, Handle_get_amp_word(afr[freq/200 - 1] * 250));
 }
+#define TIM2_TIME_MS (__HAL_TIM_GetCounter(&htim2)/(200.0*1000))
 void Feedback_Start() {
     __HAL_TIM_SetCounter(&htim2, 0);
     uint32_t in_freq = sample_and_find_freq(); 
-    set_amp_by_AFR(in_freq);
+    set_amp_by_AFR(1, in_freq);
     uint32_t fword = in_freq * FTW_COEF - 5;
     Write_RawFrequencyWord(1, fword);
     HAL_Delay(20);
@@ -76,6 +78,9 @@ void Feedback_Start() {
     Sample_set_fs(&fb_sampler, 5000);
     uint32_t stable_cnt = 0;
     while(1) {
+        if(TIM2_TIME_MS > 4000) {
+            //TODO
+        }
         Sample_start(&fb_sampler);
         while(!fb_sampler.adc_finish);
         fb_sampler.adc_finish = 0;
@@ -98,9 +103,10 @@ void Feedback_Start() {
             Write_RawFrequencyWord(1, fword);
         }
         HAL_Delay(20);
-        // SerialPack_send_input(imag, FB_SAMPLE_N);
-        // Key_Wait(0);
     }
+    set_amp_by_AFR(2, in_freq);
+    Write_RawFrequencyWord(2, fword);
     println("Finish in %f", __HAL_TIM_GetCounter(&htim2)/(200.0*1000*1000));
+    
 }
 

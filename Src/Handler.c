@@ -1,3 +1,4 @@
+#include "HMI_Sender.h"
 #include "Command.h"
 #include "SerialPack.h"
 #include "AD9959.H"
@@ -10,6 +11,7 @@
 #include "Handler.h"
 #include "MI_Util.h"
 #include "Feedback.h"
+#include "FFT_512.h"
 
 const float HS_table[] = {5.0291,4.779,4.5303,4.1978,3.8653,3.5328,3.2834,3.0341,2.7847,2.6184,2.4106,2.2444,2.0567,1.932,1.8074,1.7243,1.5996,1.5165,1.442,1.373,1.3044,1.25,1.1841,1.1426,1.0541,1.0387,0.95,0.922,0.881,0.84};
 
@@ -28,6 +30,8 @@ float afr_temp[AFR_CAPACITY];
 uint32_t afr_p = 0;
 
 uint16_t Handle_get_amp_word(float mv) {
+    if(mv > 540) return 1023;
+    else if(mv < 0) return 0;
     return mv * 1024 / 540;
 }
 
@@ -203,9 +207,16 @@ uint32_t get_fs_ratio(uint32_t freq) {
     else return 4;
 }
 
+uint16_t in_adc_buf[FFT_N];
+
+
 static void Handle_Frame2() {
     Write_frequence(0, 200);
     println("Start Learning...");
+    Sampler in_sampler;
+    Sample_init(&in_sampler, &hadc2, &htim1, in_adc_buf, FFT_N);
+    Sample_set_fs(&in_sampler, 2000);
+
     Sample_set_fs(&sampler, 2000);
     Sample_start(&sampler);
     for(uint32_t i = 400; i <= 500 * 1000 + 200; i += 200) {
@@ -232,7 +243,9 @@ static void Handle_Frame2() {
     // mean_filter(afr_temp, afr, FFT_N);
     // SerialPack_send_input(afr, afr_p);
     // Key_Wait(0);
-    judge_filter_type(afr_temp, afr_p);
+    FilterType type = judge_filter_type(afr_temp, afr_p);
+    HMI_send_filter_type(type == UnknownFilter ? LowPass : type);
+    HMI_send_study_finish();
 }
 
 float *Handle_get_AFR() {
