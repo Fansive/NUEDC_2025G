@@ -13,7 +13,7 @@
 #include "Feedback.h"
 #include "FFT_512.h"
 
-const float HS_table[] = {5.0291,4.779,4.5303,4.1978,3.8653,3.5328,3.2834,3.0341,2.7847,2.6184,2.4106,2.2444,2.0567,1.932,1.8074,1.7243,1.5996,1.5165,1.442,1.373,1.3044,1.25,1.1841,1.1426,1.0541,1.0387,0.95,0.922,0.881,0.84};
+const float HS_table[] = {4.9044,4.7381,4.4472,4.1563,3.8238,3.5328,3.2419,2.9925,2.7431,2.5769,2.3268,2.1813,2.0359,1.9113,1.7856,1.6827,1.5789,1.4958,1.4127,1.3503,1.2880,1.1858,1.1200,1.0706,1.0211,0.97177,0.9306,0.88942,0.84824,0.8153};
 
 static void Handle_Frame0(void);
 static void Handle_Frame1(void);
@@ -30,6 +30,7 @@ float afr_temp[AFR_CAPACITY];
 uint32_t afr_p = 0;
 
 uint16_t Handle_get_amp_word(float mv) {
+    println("word:%f", mv);
     if(mv > 540) return 1023;
     else if(mv < 0) return 0;
     return mv * 1024 / 540;
@@ -37,7 +38,7 @@ uint16_t Handle_get_amp_word(float mv) {
 
 static uint16_t get_HsOut_amp_word(int32_t freq, int32_t amp) {
     float hs = HS_table[(freq+50)/100 - 1];
-    return Handle_get_amp_word(100 * amp / hs / 8);
+    return Handle_get_amp_word(100 * amp / hs / 8.2);
 }
 
 static int float_cmp(float a, float b) {
@@ -115,7 +116,7 @@ static FilterType judge_by_trend(Trend trends[2]) {
         type = LowPass;
     else
         type = UnknownFilter;
-    extra_judge(&type);
+    // extra_judge(&type);
     switch(type) {
         case LowPass: println("<Filter>:Lowpass"); break;
         case HighPass: println("<Filter>:Highpass"); break;
@@ -207,21 +208,24 @@ uint32_t get_fs_ratio(uint32_t freq) {
     else return 4;
 }
 
-uint16_t in_adc_buf[FFT_N];
+/*比较器测相位差*/
+void add_phase_diff(uint32_t freq);
+float phases[AFR_CAPACITY];
+uint32_t phases_p = 0;
 
 
 static void Handle_Frame2() {
+    Write_Amplitude(0, 128); //8倍放大
     Write_frequence(0, 200);
     println("Start Learning...");
-    Sampler in_sampler;
-    Sample_init(&in_sampler, &hadc2, &htim1, in_adc_buf, FFT_N);
-    Sample_set_fs(&in_sampler, 2000);
 
     Sample_set_fs(&sampler, 2000);
     Sample_start(&sampler);
     for(uint32_t i = 400; i <= 500 * 1000 + 200; i += 200) {
         while(!sampler.adc_finish); sampler.adc_finish = 0;
 
+        // HAL_Delay(100);
+        // add_phase_diff(i - 200);
         Write_frequence(0, i);
         Sample_cast(&sampler, adc_res);
         float new_fs = i * get_fs_ratio(i);
@@ -231,7 +235,7 @@ static void Handle_Frame2() {
         afr[afr_p++] = vpp;
 
         // SerialPack_send_input(adc_res, FFT_N);
-        // println("VPP:%f", vpp);
+        println("VPP:%f", vpp);
         // Key_Wait(0);
     }
     if(sampler.adc_finish) 
@@ -239,10 +243,6 @@ static void Handle_Frame2() {
     
     median_filter(afr, afr_temp, afr_p);
     SerialPack_send_input(afr_temp, afr_p);
-    // Key_Wait(0);
-    // mean_filter(afr_temp, afr, FFT_N);
-    // SerialPack_send_input(afr, afr_p);
-    // Key_Wait(0);
     FilterType type = judge_filter_type(afr_temp, afr_p);
     HMI_send_filter_type(type == UnknownFilter ? LowPass : type);
     HMI_send_study_finish();
@@ -262,4 +262,80 @@ void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
     }
 }
 
+
+/*比较器测相差部分*/
+#define CAPTURE_CNT 20
+volatile int32_t cap0[CAPTURE_CNT], cap1[CAPTURE_CNT];
+volatile uint32_t cap0_cnt = 0, cap1_cnt = 0;
+volatile uint8_t cap_finish = 1;
+
+static uint32_t cur_freq;
+#define TIM_FREQ 200000000.0
+#define CAP_THD ((TIM_FREQ)/cur_freq * 0.8)
+float calc_phase(int32_t cnt, uint32_t freq) {
+    float val = cnt / TIM_FREQ * freq * 360;
+    while(val > 360)
+        val -= 360;
+    while(val < -360)
+        val += 360;
+    if(val > 180) val = 360 - val;
+    else if(val < -180) val = 360 + val;
+    return val;
+}
+#define CAP_WAIT_PERIODS(freq) ((__HAL_TIM_GetCounter(&htim2) * (freq)) / (TIM_FREQ))
+void add_phase_diff(uint32_t freq) {
+    cap0_cnt = cap1_cnt = 0;
+    cur_freq = freq;
+    HAL_TIM_IC_Stop_IT(&htim5, TIM_CHANNEL_1); HAL_TIM_IC_Stop_IT(&htim5, TIM_CHANNEL_4);
+    htim5.Instance->CCER |= (TIM_CCER_CC1E | TIM_CCER_CC4E);
+
+    htim5.Instance->CNT = 0;
+    __HAL_TIM_ENABLE_IT(&htim5, TIM_IT_CC1 | TIM_IT_CC4);
+    __HAL_TIM_ENABLE(&htim5);
+    HAL_TIM_IC_Start(&htim5, TIM_CHANNEL_1);
+    HAL_TIM_IC_Start(&htim5, TIM_CHANNEL_4);
+
+    __HAL_TIM_SetCounter(&htim2, 0);
+    while(!cap_finish) {
+        if(afr[afr_p - 1] < 0.008 || CAP_WAIT_PERIODS(freq) > CAPTURE_CNT * 1.3) {
+            phases[phases_p++] = 0;
+            return;
+        }
+    }
+    cap_finish = 0;
+    float phase_sum = 0;
+    for(int i = 0; i < CAPTURE_CNT; i++) {
+        // printf("(%d, %d)\t", cap0[i], cap1[i]);
+        phase_sum += calc_phase(cap0[i] - cap1[i], freq);
+    }
+    // println("phase:%f", phase_sum / CAPTURE_CNT);
+    // Key_Wait(0);
+    phases[phases_p++] = phase_sum / CAPTURE_CNT;
+}
+
+void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim) {
+    if (htim->Instance == TIM5) {
+        if(cap0_cnt >= CAPTURE_CNT && cap1_cnt >= CAPTURE_CNT) {
+            HAL_TIM_IC_Stop(&htim5, TIM_CHANNEL_1); HAL_TIM_IC_Stop(&htim5, TIM_CHANNEL_4);
+            cap_finish = 1;
+            return;
+        }
+        if(htim->Channel == HAL_TIM_ACTIVE_CHANNEL_1) {
+            uint32_t captureValue = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);
+            if(cap0_cnt < CAPTURE_CNT) {
+                if(cap0_cnt != 0 && captureValue - cap0[cap0_cnt - 1] < CAP_THD)
+                    return;
+                cap0[cap0_cnt++] = captureValue;
+            }
+        }
+        if(htim->Channel == HAL_TIM_ACTIVE_CHANNEL_4) {
+            uint32_t captureValue = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_4);
+            if(cap1_cnt < CAPTURE_CNT) {
+                if(cap1_cnt != 0 && captureValue - cap1[cap1_cnt - 1] < CAP_THD)
+                    return;
+                cap1[cap1_cnt++] = captureValue;
+            }
+        }
+    }
+}
 
